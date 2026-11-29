@@ -103,11 +103,19 @@ The failure mode is quiet. If `hipcc` is not on PATH, CMake skips the HIP backen
 
 ## Step 3 — Build llama.cpp
 
-Packages first:
+Enable the extra repositories first. EPEL and CRB both carry build dependencies, and CRB is off by default. `crb enable` is the Rocky 10 shortcut. On older releases, use `dnf config-manager --set-enabled crb`.
+
+```bash
+sudo dnf install -y epel-release
+sudo crb enable
+dnf repolist | grep -E "crb|epel"        # both must say enabled
+```
+
+Then the build packages:
 
 ```bash
 sudo dnf groupinstall -y "Development Tools"
-sudo dnf install -y epel-release cmake git curl tar libcurl-devel ninja
+sudo dnf install -y cmake git curl tar libcurl-devel ninja
 sudo usermod -aG render,video $USER     # then re-login
 ```
 
@@ -307,6 +315,7 @@ Two results surprised me.
 |---|---|---|
 | `hipErrorInvalidDeviceFunction` at load | rocBLAS has no gfx906 Tensile kernels | install the gfx906 nightly tarball, check the kernel directory |
 | CMake builds a CPU-only binary | `/opt/rocm/bin` not on PATH | export PATH, then re-run configure |
+| `dnf` cannot find a build dependency | CRB is off by default | `sudo dnf install -y epel-release` then `sudo crb enable` |
 | Works in a shell, fails in systemd | loader cannot find the ROCm libraries | add `/etc/ld.so.conf.d/llama.cpp.conf`, run `ldconfig` |
 | Wrong card size reported | `lspci` prints a generic PCI ID string | read `rocm-smi --showmeminfo vram` |
 | `error: invalid argument:` at start | `--ngl` as a long option, or a literal `\n` from `sed -i` | rewrite the unit file from a heredoc |
