@@ -8,9 +8,14 @@ Build llama.cpp with CUDA/HIP support and set up the server service.
 
 ## System Dependencies
 
+Enable EPEL and CRB first. CRB (formerly PowerTools) is off by default and carries several build dependencies.
+
 ```bash
+sudo dnf install epel-release -y
+sudo crb enable            # Rocky 10. On older releases: sudo dnf config-manager --set-enabled crb
+sudo dnf repolist | grep -E "crb|epel"
 sudo dnf groupinstall "Development Tools" -y
-sudo dnf install epel-release cmake ninja -y
+sudo dnf install cmake ninja-build -y
 sudo dnf install kernel-devel-matched kernel-headers -y
 ```
 
@@ -57,8 +62,10 @@ nvcc --version
 
 #### Quick Install (Fresh Install)
 ```bash
+sudo dnf install epel-release -y
+sudo crb enable
 sudo dnf groupinstall "Development Tools" -y
-sudo dnf install epel-release cmake ninja -y
+sudo dnf install cmake ninja-build -y
 sudo dnf install kernel-devel-matched kernel-headers -y
 sudo dnf config-manager --add-repo \
   http://developer.download.nvidia.com/compute/cuda/repos/rhel10/$(uname -m)/cuda-rhel10.repo
@@ -86,7 +93,8 @@ cd llama.cpp
 
 **NVIDIA CUDA build:**
 ```bash
-cmake -S . -B build -DGGML_CUDA=ON -DGGML_NATIVE=OFF -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release -- -j 12
+cmake -S . -B build -DGGML_CUDA=ON -DGGML_NATIVE=OFF \
+-DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release -- -j 12
 ```
 
 **AMD HIP build:**
@@ -103,13 +111,15 @@ sudo cmake --install build
 
 ## Configure Library Path
 ```bash
-echo "/usr/local/lib64" > /etc/ld.so.conf.d/usr-local-lib64.conf
+echo "/usr/local/lib64" | sudo tee /etc/ld.so.conf.d/usr-local-lib64.conf
 sudo ldconfig
 ```
 
 ## Download Models
-Download from [HuggingFace](https://huggingface.co/) and place in `/home/charris/models/` (or update the service file below).
-
+Download from [HuggingFace](https://huggingface.co/) and place in `~/models/` (or update the service file below).
+```
+mkdir -p $HOME/models
+```
 ## Systemd Service Setup
 
 Create `/etc/systemd/system/llama-server.service`:
