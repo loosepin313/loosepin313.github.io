@@ -173,13 +173,13 @@ Without this step, `llama-server` starts in your shell and fails inside systemd.
 
 Two 16 GB cards give 32.7 GB total. llama.cpp splits a model across both cards with `--split-mode layer`, which is the default.
 
-I chose `unsloth/Qwen3.8-27B-GGUF` at **UD-Q6_K_XL** (25.30 GB). Qwen3.8-27B is a dense 27.32B DeltaNet hybrid: 64 layers, of which only 16 hold a KV cache. That is why a 64K context fits in 32 GB.
+I chose `unsloth/Qwen3.8-27B-GGUF` at **UD-Q6_K_XL** (25.30 GB). Qwen3.8-27B is a dense 27.32B DeltaNet hybrid: 64 layers, of which only 16 hold a KV cache. That is why a 128K context fits in 32 GB once you quantise the KV cache.
 
 | Quant | File | Fits 2x16 GB? |
 |---|---|---|
 | UD-Q4_K_XL | 17.66 GB | yes, about 10 GB spare |
 | UD-Q5_K_XL | 20.98 GB | yes, about 7 GB spare |
-| **UD-Q6_K_XL** | **25.30 GB** | **yes, about 3 GB spare at 64K context** |
+| **UD-Q6_K_XL** | **25.30 GB** | **yes, 1.9 GB spare at 128K with q4_0 KV** |
 | Q8_0 | 29.05 GB | no, buffers push it over |
 
 Download the model and the vision projector, then check them against Hugging Face:
@@ -232,12 +232,12 @@ ExecStart=/usr/local/bin/llama-server \
     --image-max-tokens 1536 \
     --split-mode layer \
     --n-gpu-layers 99 \
-    --ctx-size 65536 \
+    --ctx-size 131072 \
     --parallel 1 \
     --flash-attn on \
     --jinja \
-    --cache-type-k q8_0 \
-    --cache-type-v q8_0 \
+    --cache-type-k q4_0 \
+    --cache-type-v q4_0 \
     --cache-ram 16384 \
     --spec-type draft-mtp \
     --spec-draft-n-max 3 \
@@ -245,7 +245,8 @@ ExecStart=/usr/local/bin/llama-server \
     --ubatch-size 512 \
     --threads 4 \
     --threads-batch 8 \
-    --fit-target 512
+    --fit-target 512 \
+    --tensor-split 53,47
 
 Restart=always
 RestartSec=5
@@ -278,7 +279,7 @@ Four traps in that unit:
 1. **systemd does not expand `~`.** `-m ~/models/model.gguf` fails at exec. Use absolute paths.
 2. **`WorkingDirectory` must exist.** Point it at a real directory, or the job fails before the binary runs.
 3. **`--ngl` is not a long option.** Use `-ngl` or `--n-gpu-layers`. `--ngl` prints `error: invalid argument:`.
-4. **Size the context to the VRAM, not to the model card.** 131072 tokens needs about 8 GB of KV cache. That does not fit next to a 25 GB model.
+4. **Size the context to the VRAM, not to the model card.** KV costs about 61 KB per token at q8_0. `--spec-type draft-mtp` adds a second KV cache of the same size. 131072 tokens at q8_0 with MTP does not fit. q4_0 KV fits. Then `--tensor-split 53,47` moves about 0.9 GB off the busier card.
 
 ---
 
@@ -298,14 +299,16 @@ Numbers from rumble:
 | prefill, 13575-token prompt | 328 tok/s |
 | decode, 400 tokens, thinking off | 28.0 tok/s |
 | decode, 400 tokens, thinking on with MTP | 33.8 tok/s |
-| VRAM at 64K context | GPU0 14.6 GB, GPU1 16.1 GB of 17.2 GB each |
+| decode at 128K with q4_0 KV and MTP | 30.1-32.4 tok/s |
+| prefill, 31,063-token prompt | 287 tok/s |
+| VRAM at 128K context | GPU0 15.9 GB, GPU1 16.5 GB of 17.2 GB each |
 | model load | about 25 s |
 
 Two results surprised me.
 
 **Two cards buy capacity, not speed.** Layer split adds per-token synchronisation. Decode efficiency falls from 62 percent of HBM peak on one card to 55 percent across two. One MI50 with a Q4_K_S model nearly matches this pair on a Q6_K model. The second card buys quant level and context length. It does not buy tokens per second.
 
-**The model's own MTP head is the biggest single win.** Speculation lifts decode from 28.0 to 33.8 tok/s here. Longer runs reach 34.7 tok/s. Draft acceptance sits near 0.67. Speculation needs VRAM for a second context, so it pays only when you have headroom.
+**The model's own MTP head is the biggest single win.** Speculation lifts decode from 28.0 to 33.8 tok/s here. Longer runs reach 34.7 tok/s. Draft acceptance sits near 0.67. Speculation needs a second KV cache the same size as the first, so it pays only when you have headroom. At 128K that headroom comes from q4_0 KV, and the price is about 3 tok/s.
 
 ---
 
@@ -323,6 +326,7 @@ Two results surprised me.
 | `content` comes back empty | the model spent the whole budget on reasoning | ask for 600-900+ tokens, or disable thinking |
 | `llama-completion` hangs at warmup | gfx906 SOLVE_TRI hang on hybrid SSM models | use `llama-server`, or add `--no-warmup` |
 | `llama-bench -r 3` gives wild numbers | the card throttles between back-to-back reps | run separate `-r 1` calls with a pause |
+| `failed to create MTP context` at start | the MTP draft cache doubles the KV cost of the context | use q4_0 KV at 128K, or turn MTP off |
 
 ---
 
@@ -330,6 +334,6 @@ Two results surprised me.
 
 The MI50 is a deprecated card, and modern ROCm treats it that way. The nightly TheRock tarball restores the one thing that matters: gfx906 kernels in rocBLAS. After that, llama.cpp builds with two flags. The loader needs one config file. The service needs absolute paths and an honest context size.
 
-Two 16 GB MI50 cards run a 27B model at Q6 with vision and a 64K context, at about 34 tokens per second. I bought both cards on AliExpress as used parts. For that money, the box beats anything else I could build at that price.
+Two 16 GB MI50 cards run a 27B model at Q6 with vision and a 128K context, at about 31 tokens per second. I bought both cards on AliExpress as used parts. For that money, the box beats anything else I could build at that price.
 
 Prices at the time of writing: a used MI50 16GB on AliExpress costs about AUD 210 to 320 each (USD 141 to 211). eBay AU listings run from about AUD 270 to 550.
