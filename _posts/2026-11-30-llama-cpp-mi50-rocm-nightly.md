@@ -4,7 +4,7 @@ date: 2026-11-30 08:00:00 +0000
 categories: [linux, ai, gpu]
 ---
 
-I put two AMD Instinct MI50 16 GB cards in a spare box and called it `rumble`. The goal was a local llama.cpp server that serves a real model. The build took an hour. The part that ate a day was ROCm.
+I put two AMD Instinct MI50 16 GB cards in a spare box and called it `rumble`. Both cards came from AliExpress as used parts. The goal was a local llama.cpp server that serves a real model. The build took an hour. The part that ate a day was ROCm.
 
 The MI50 is `gfx906`. AMD deprecated that architecture years ago. Current ROCm packages drop the expensive part: the pre-compiled rocBLAS kernels for gfx906. Without them, llama.cpp fails on newer models with a message that tells you nothing.
 
@@ -330,4 +330,6 @@ Two results surprised me.
 
 The MI50 is a deprecated card, and modern ROCm treats it that way. The nightly TheRock tarball restores the one thing that matters: gfx906 kernels in rocBLAS. After that, llama.cpp builds with two flags. The loader needs one config file. The service needs absolute paths and an honest context size.
 
-Two 16 GB MI50 cards run a 27B model at Q6 with vision and a 64K context, at about 34 tokens per second. Each card cost a hundred euros used. That is a good result.
+Two 16 GB MI50 cards run a 27B model at Q6 with vision and a 64K context, at about 34 tokens per second. I bought both cards on AliExpress as used parts. For that money, the box beats anything else I could build at that price.
+
+Prices at the time of writing: a used MI50 16GB on AliExpress costs about AUD 210 to 320 each (USD 141 to 211). eBay AU listings run from about AUD 270 to 550.
