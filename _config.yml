@@ -10,6 +10,7 @@ github_username: loosepin313
 
 # Build settings
 markdown: kramdown
+future: true
 plugins:
   - jekyll-feed
 
