@@ -115,9 +115,11 @@ Then the build packages:
 
 ```bash
 sudo dnf groupinstall -y "Development Tools"
-sudo dnf install -y cmake git curl tar libcurl-devel ninja
+sudo dnf install -y cmake git curl tar libcurl-devel ninja-build
 sudo usermod -aG render,video $USER     # then re-login
 ```
+
+Use the package name `ninja-build`, not `ninja`. The binary is `ninja`, but the RPM is `ninja-build`. `dnf install ninja` fails with `No match for argument: ninja`, and because `dnf` runs one transaction, that failure also cancels the rest of the line. You lose `cmake` as well and get no cmake at all.
 
 Build:
 
@@ -319,6 +321,7 @@ Two results surprised me.
 | `hipErrorInvalidDeviceFunction` at load | rocBLAS has no gfx906 Tensile kernels | install the gfx906 nightly tarball, check the kernel directory |
 | CMake builds a CPU-only binary | `/opt/rocm/bin` not on PATH | export PATH, then re-run configure |
 | `dnf` cannot find a build dependency | CRB is off by default | `sudo dnf install -y epel-release` then `sudo crb enable` |
+| `No match for argument: ninja`, and `cmake` is missing afterwards | the RPM is `ninja-build`, and one bad name cancels the whole `dnf` transaction | install `ninja-build` |
 | Works in a shell, fails in systemd | loader cannot find the ROCm libraries | add `/etc/ld.so.conf.d/llama.cpp.conf`, run `ldconfig` |
 | Wrong card size reported | `lspci` prints a generic PCI ID string | read `rocm-smi --showmeminfo vram` |
 | `error: invalid argument:` at start | `--ngl` as a long option, or a literal `\n` from `sed -i` | rewrite the unit file from a heredoc |

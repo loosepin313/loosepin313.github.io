@@ -52,16 +52,18 @@ Vulkan is a low-level graphics API with excellent multi-threading and CPU-overhe
 Rocky Linux 10 uses the `dnf` package manager. Install the core compilation toolchain:
 
 ```bash
-sudo dnf install -y dnf-utils git cmake make gcc gcc-c++ clang ninja
+sudo dnf install -y dnf-utils git cmake make gcc gcc-c++ clang ninja-build
 ```
 
 | Package | Purpose |
 |---------|---------|
 | `cmake` | Build system generator |
 | `git` | Clone the upstream repo |
-| `make`, `ninja` | Parallel build backends (`ninja` is faster for large projects) |
+| `make`, `ninja-build` | Parallel build backends (`ninja-build` is faster for large projects) |
 | `gcc`, `gcc-c++` | C/C++ compiler |
 | `clang` | Optional, for extra compiler support |
+
+Install the package `ninja-build`, not `ninja`. The binary the build calls is `ninja`, but the RPM is `ninja-build`. `dnf install ninja` fails with `No match for argument: ninja`, and because `dnf` runs one transaction, that one bad name cancels the whole line and leaves you without `cmake` either.
 
 ---
 
