@@ -1,6 +1,6 @@
 ---
-title: HP Z440 Fan Control: Driving Each Fan From Its Own GPU
-date: 2026-12-15 15:00:00 +0000
+title: "HP Z440 Fan Control on Linux: More Updates"
+date: 2026-12-15 18:00:00 +0000
 categories: [linux, hardware, gpu]
 ---
 
